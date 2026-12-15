@@ -119,6 +119,34 @@ function urlError(raw) {
   return null;
 }
 
+
+function goEscapePath(path) {
+  let out = '';
+  for (const ch of path) {
+    const code = ch.codePointAt(0);
+    if (/[A-Za-z0-9]/.test(ch) || ch === '-' || ch === '_' || ch === '.' || ch === '~' || ch === '/') {
+      out += ch;
+    } else {
+      for (const b of new TextEncoder().encode(ch)) {
+        out += '%' + b.toString(16).toUpperCase().padStart(2, '0');
+      }
+    }
+  }
+  return out;
+}
+
+function canonEq(a, b) {
+  // percent-triplets compare case-insensitively, everything else exactly
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] === '%' && b[i] === '%') {
+      if (a.slice(i + 1, i + 3).toUpperCase() !== b.slice(i + 1, i + 3).toUpperCase()) return false;
+      i += 2;
+    } else if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 defineBuiltin('uri.parse', {
   fn: ([v]) => {
     const err = urlError(v);
@@ -133,7 +161,7 @@ defineBuiltin('uri.parse', {
     if (u.port !== undefined && u.port !== '') pairs.push(['port', u.port]);
     if (u.path !== undefined && u.path !== '') {
       pairs.push(['path', u.path]);
-      pairs.push(['raw_path', u.raw_path]);
+      pairs.push(['raw_path', canonEq(goEscapePath(u.path), u.raw_path) ? u.path : u.raw_path]);
     }
     if (u.raw_query !== undefined && u.raw_query !== '') pairs.push(['raw_query', u.raw_query]);
     if (u.fragment !== undefined && u.fragment !== '') pairs.push(['fragment', u.fragment]);
