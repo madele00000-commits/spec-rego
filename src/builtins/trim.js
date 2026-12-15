@@ -25,7 +25,7 @@ function trimRunes(v, cutset, left, right) {
 }
 
 // Go's unicode.IsSpace: '\t', '\n', '\v', '\f', '\r', ' ', U+0085, U+00A0 and the Unicode space category.
-const SPACE = /[\t\n\v\f\r    -   　]/u;
+const SPACE = /[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]/u;
 
 function trimSpace(v, left, right) {
   const chars = [...v];

@@ -4,7 +4,7 @@
 // reads the half-open range with both ends clamped into [0, len] — negative and over-long indices reach the ends,
 // never an error — a start past the stop reading as empty.
 
-import { isInteger, toBigInt } from '../core/number.js';
+import { toBigInt } from '../core/number.js';
 import { operandTypeError } from '../core/operands.js';
 import { defineBuiltin } from '../core/registry.js';
 import { isArray, isNumber } from '../core/value.js';
