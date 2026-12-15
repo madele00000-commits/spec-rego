@@ -6,7 +6,7 @@
 
 import { operandError, operandTypeError } from '../core/operands.js';
 import { defineBuiltin } from '../core/registry.js';
-import { arrayOf, isArray, isObject, isSet, objectOf, setOf, typeName } from '../core/value.js';
+import { arrayOf, equal, isArray, isObject, isSet, objectOf, setOf, typeName } from '../core/value.js';
 
 defineBuiltin('graph.reachable', {
   fn: ([graph, initial]) => {
@@ -41,29 +41,24 @@ defineBuiltin('graph.reachable_paths', {
     if (!isArray(initial) && !isSet(initial)) {
       throw operandError('graph.reachable_paths', 2, `must be {array, set} but got ${typeName(initial)}`);
     }
-    const paths = new Map();
-    const keyOfV = (v) => JSON.stringify(v && v.text !== undefined ? { n: v.text } : v);
-    const queue = [];
-    for (const start of isArray(initial) ? initial : initial.values()) {
-      if (graph.get(start) !== undefined) {
-        queue.push([start, [start]]);
-      }
-    }
-    const visited = new Set();
-    while (queue.length > 0) {
-      const [node, path] = queue.shift();
-      const key = keyOfV(node);
-      if (visited.has(key)) continue;
-      visited.add(key);
-      if (!paths.has(key)) paths.set(key, { node, list: [] });
-      paths.get(key).list.push(arrayOf(path));
+    // every maximal path from an initial node along the edges, cycles cut at the repeated node
+    const out = [];
+    const starts = isArray(initial) ? initial : [...initial.values()];
+    const walk = (node, path, onPath) => {
       const neighbours = graph.get(node);
-      if (isArray(neighbours) || isSet(neighbours)) {
-        for (const next of isArray(neighbours) ? neighbours : neighbours.values()) {
-          queue.push([next, [...path, next]]);
-        }
+      const list = isArray(neighbours) ? neighbours : (isSet(neighbours) ? [...neighbours.values()] : []);
+      let extended = false;
+      for (const next of list) {
+        if (onPath.some((p) => equal(p, next))) continue;
+        extended = true;
+        walk(next, [...path, next], [...onPath, next]);
       }
+      if (!extended) out.push(arrayOf(path));
+    };
+    for (const start of starts) {
+      if (!graph.has(start)) continue;
+      walk(start, [start], [start]);
     }
-    return objectOf([...paths.values()].map(({ node, list }) => [node, arrayOf(list)]));
+    return setOf(out);
   },
 });
