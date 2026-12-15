@@ -4,6 +4,7 @@
 // then every child in the document's own order, objects by their keys, arrays in order, sets in theirs.
 
 import { defineBuiltin } from '../core/registry.js';
+import { num } from '../core/number.js';
 import { arrayOf, isArray, isObject, isSet } from '../core/value.js';
 
 function* walkEntries(v, path) {
@@ -14,7 +15,7 @@ function* walkEntries(v, path) {
     }
   } else if (isArray(v)) {
     for (let i = 0; i < v.length; i += 1) {
-      yield* walkEntries(v[i], [...path, v[i] === undefined ? i : i]);
+      yield* walkEntries(v[i], [...path, num(BigInt(i))]);
     }
   } else if (isSet(v)) {
     for (const child of v.values()) {

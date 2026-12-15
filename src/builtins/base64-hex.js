@@ -100,7 +100,12 @@ defineBuiltin('base64.is_valid', {
   fn: ([v]) => {
     if (!isString(v)) return false;
     const clean = v.replace(/=+$/, '');
+    if (clean.length % 4 === 1) return false;
     return new RegExp(`^[${B64.replace(/[+/]/g, '\$&')}]*$`).test(clean);
   },
 });
 
+
+defineBuiltin('base64url.encode_no_pad', {
+  fn: ([v]) => encode64(bytesOf(stringOperand('base64url.encode_no_pad', 1, v)), B64URL).replace(/=+$/, ''),
+});
