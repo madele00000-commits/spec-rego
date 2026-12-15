@@ -12,6 +12,23 @@ import { isString } from '../core/value.js';
 const MIN_NS = -9223372036854775808n;
 const MAX_NS = 9223372036854775807n;
 
+const NAMED_LAYOUTS = {
+  RFC3339: '2006-01-02T15:04:05Z07:00',
+  RFC822: '02 Jan 06 15:04 MST',
+  RFC822Z: '02 Jan 06 15:04 -0700',
+  RFC850: "Monday, 02-Jan-06 15:04:05 MST",
+  RFC1123: 'Mon, 02 Jan 2006 15:04:05 MST',
+  RFC1123Z: 'Mon, 02 Jan 2006 15:04:05 -0700',
+  Kitchen: '3:04PM',
+  Stamp: 'Jan _2 15:04:05',
+  StampMilli: 'Jan _2 15:04:05.000',
+  StampMicro: 'Jan _2 15:04:05.000000',
+  StampNano: 'Jan _2 15:04:05.000000000',
+  ANSIC: 'Mon Jan _2 15:04:05 2006',
+  UnixDate: 'Mon Jan _2 15:04:05 MST 2006',
+  RubyDate: 'Mon Jan 02 15:04:05 -0700 2006',
+};
+
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
 function layoutTokens(layout) {
@@ -38,7 +55,8 @@ function layoutTokens(layout) {
   return tokens;
 }
 
-function parseWithLayout(layout, value) {
+function parseWithLayout(layoutRaw, value) {
+  const layout = NAMED_LAYOUTS[layoutRaw] || layoutRaw;
   const tokens = layoutTokens(layout);
   const parts = { year: 0, month: 1, day: 1, hour: 0, minute: 0, second: 0, nanos: 0n, tzOffsetMin: null, pm: false, hour12: false };
   let pos = 0;
@@ -67,7 +85,7 @@ function parseWithLayout(layout, value) {
       continue;
     }
     const tok = t.tok;
-    if (tok === '2006') { const v = readInt(4); if (v === null) return null; parts.year = v; } else if (tok === '06') { const v = readInt(2); if (v === null) return null; parts.year = 2000 + v; } else if (tok === '01') { const v = readInt(2); if (v === null) return null; parts.month = v; } else if (tok === '1') { const v = readInt(null); if (v === null) return null; parts.month = v; } else if (tok === '02') { const v = readInt(2); if (v === null) return null; parts.day = v; } else if (tok === '2' || tok === '_2' || tok === '__2') { if (tok !== '2' && value[pos] === ' ') pos += 1; const v = readInt(null); if (v === null) return null; parts.day = v; } else if (tok === '15') { const v = readInt(2); if (v === null) return null; parts.hour = v; } else if (tok === '03') { const v = readInt(2); if (v === null) return null; parts.hour = v; parts.hour12 = true; } else if (tok === '3') { const v = readInt(null); if (v === null) return null; parts.hour = v; parts.hour12 = true; } else if (tok === '04') { const v = readInt(2); if (v === null) return null; parts.minute = v; } else if (tok === '4') { const v = readInt(null); if (v === null) return null; parts.minute = v; } else if (tok === '05') { const v = readInt(2); if (v === null) return null; parts.second = v; } else if (tok === '5') { const v = readInt(null); if (v === null) return null; parts.second = v; } else if (tok === 'PM' || tok === 'pm') {
+    if (tok === '2006') { const v = readInt(4); if (v === null) return null; parts.year = v; } else if (tok === '06') { const v = readInt(2); if (v === null) return null; parts.year = 2000 + v; } else if (tok === '01') { const v = readInt(2); if (v === null) return null; parts.month = v; } else if (tok === '1') { const v = readInt(null); if (v === null) return null; parts.month = v; } else if (tok === '02') { const v = readInt(2); if (v === null) return null; parts.day = v; } else if (tok === '2' || tok === '_2' || tok === '__2') { if (tok !== '2' && value[pos] === ' ') pos += 1; const v = readInt(null); if (v === null) return null; parts.day = v; } else if (tok === '15') { const v = readInt(2); if (v === null) return null; parts.hour = v; } else if (tok === '03') { const v = readInt(2); if (v === null) return null; parts.hour = v; parts.hour12 = true; } else if (tok === '3') { const v = readInt(null); if (v === null) return null; parts.hour = v; parts.hour12 = true; } else if (tok === '04') { const v = readInt(2); if (v === null) return null; parts.minute = v; } else if (tok === '4') { const v = readInt(null); if (v === null) return null; parts.minute = v; } else if (tok === '05') { const v = readInt(2); if (v === null) return null; parts.second = v; if (value[pos] === '.') { const fm = /^\.\d+/.exec(value.slice(pos)); if (fm) { pos += fm[0].length; parts.nanos = BigInt((fm[0].slice(1) + '000000000').slice(0, 9)); } } } else if (tok === '5') { const v = readInt(null); if (v === null) return null; parts.second = v; if (value[pos] === '.') { const fm = /^\.\d+/.exec(value.slice(pos)); if (fm) { pos += fm[0].length; parts.nanos = BigInt((fm[0].slice(1) + '000000000').slice(0, 9)); } } } else if (tok === 'PM' || tok === 'pm') {
       const want = tok;
       const got = value.slice(pos, pos + 2);
       if (got.toUpperCase() !== want.toUpperCase()) return null;
