@@ -32,10 +32,11 @@ function scaleDecimal(text, pow10) {
 }
 
 function decimalOf(text) {
-  const m = /^(-?)([0-9]+)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$/.exec(text);
+  const m = /^(-?)([0-9]*)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$/.exec(text);
   if (!m) return null;
   const frac = m[3] ?? '';
-  const mantissa = `${m[2]}${frac ? `.${frac}` : ''}`;
+  if (!m[2] && !frac) return null;
+  const mantissa = `${m[2]}${frac || m[0].includes('.') ? `.${frac}` : ''}`;
   const exp = BigInt(m[4] ?? '0');
   const scaled = scaleDecimal(mantissa, Number(exp));
   return scaled;
@@ -46,7 +47,7 @@ const BINARY = { ki: 10, mi: 20, gi: 30, ti: 40, pi: 50, ei: 60 };
 
 function splitAmount(s, name) {
   const m = /^([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)([a-zA-Z]{0,3})$/.exec(s);
-  if (!m) throw builtinError(name, `${name}: no byte amount provided`);
+  if (!m) throw builtinError(name, /^[0-9]/.test(s) ? `${name}: invalid amount` : `${name}: no byte amount provided`);
   return m;
 }
 
@@ -87,15 +88,21 @@ defineBuiltin('units.parse_bytes', {
 defineBuiltin('units.parse', {
   fn: ([v]) => {
     if (!isString(v)) throw builtinError('units.parse', 'units.parse: no amount provided');
-    if (v !== v.trim() || v.includes(' ')) throw builtinError('units.parse', 'units.parse: spaces not allowed');
-    const m = /^([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)([a-zA-Z]{0,3})$/.exec(v);
-    if (!m) throw builtinError('units.parse', 'units.parse: invalid amount');
-    const [, amountText, unitRaw] = m;
-    const unit = unitRaw.toLowerCase().replace(/b$/, '');
+    if (v !== v.trim() || v.includes(' ')) throw builtinError('units.parse', 'units.parse: spaces not allowed in resource strings');
+    const cleaned = v.replace(/"/g, '');
+    if (!/[0-9]/.test(cleaned)) throw builtinError('units.parse', 'units.parse: no amount provided');
+    const m = /^([0-9]+(?:\.[0-9]*)?|\.[0-9]+)((?:[eE][+-]?[0-9]+)?)([a-zA-Z]{0,3})$/.exec(cleaned);
+    if (!m) throw builtinError('units.parse', 'units.parse: could not parse amount to a number');
+    const amountText = m[1] + m[2];
+    const unitRaw = m[3];
+    const noB = unitRaw.replace(/[bB]$/, '');
+    const unit = noB === 'm' ? 'm' : noB.toLowerCase();
+    const em = /[eE][+-]?([0-9]+)/.exec(amountText);
+    if (em && BigInt(em[1]) > 100n) throw builtinError('units.parse', 'units.parse: exponent too large');
     const mantissa = decimalOf(amountText);
     if (mantissa === null) throw builtinError('units.parse', 'units.parse: invalid amount');
     if (unit === '') return num(mantissa);
-    if (unit === 'm' && unitRaw === 'm') return num(scaleDecimal(mantissa, -3));
+    if (noB === 'm') return num(scaleDecimal(mantissa, -3));
     if (DECIMAL[unit] !== undefined) return num(scaleDecimal(mantissa, DECIMAL[unit]));
     if (BINARY[unit] !== undefined) {
       // binary multiples in units.parse: exact integer multiplication when integral, decimal else
