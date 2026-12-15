@@ -89,7 +89,13 @@ defineBuiltin('hex.encode', {
 defineBuiltin('hex.decode', {
   fn: ([v]) => {
     const s = stringOperand('hex.decode', 1, v);
-    if (!/^([0-9a-fA-F]{2})*$/.test(s)) throw builtinError('hex.decode', 'invalid hex string');
+    for (let i = 0; i < s.length; i += 1) {
+      if (!/[0-9a-fA-F]/.test(s[i])) {
+        const cp = s.codePointAt(i);
+        throw builtinError('hex.decode', `encoding/hex: invalid byte: U+${cp.toString(16).toUpperCase().padStart(4, '0')} '${s[i]}'`);
+      }
+    }
+    if (s.length % 2 !== 0) throw builtinError('hex.decode', 'encoding/hex: odd length hex string');
     const bytes = [];
     for (let i = 0; i < s.length; i += 2) bytes.push(parseInt(s.slice(i, i + 2), 16));
     return stringOf(bytes);
@@ -99,9 +105,9 @@ defineBuiltin('hex.decode', {
 defineBuiltin('base64.is_valid', {
   fn: ([v]) => {
     if (!isString(v)) return false;
-    const clean = v.replace(/=+$/, '');
-    if (clean.length % 4 === 1) return false;
-    return new RegExp(`^[${B64.replace(/[+/]/g, '\$&')}]*$`).test(clean);
+    // Go's StdEncoding: alphabet chars, '=' padding only at the end at most two, total length a multiple of 4
+    if (!/^[A-Za-z0-9+/]*(={0,2})$/.test(v)) return false;
+    return v.length % 4 === 0;
   },
 });
 

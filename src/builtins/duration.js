@@ -9,7 +9,7 @@ import { defineBuiltin } from '../core/registry.js';
 import { isString } from '../core/value.js';
 
 const UNIT_NS = {
-  ns: 1n, us: 1000n, 'µs': 1000n, ms: 1000000n, s: 1000000000n, m: 60000000000n, h: 3600000000000n, d: 86400000000000n,
+  ns: 1n, us: 1000n, 'µs': 1000n, ms: 1000000n, s: 1000000000n, m: 60000000000n, h: 3600000000000n, d: 86400000000000n, w: 604800000000000n, y: 31536000000000000n,
 };
 
 // the exact nanoseconds of a decimal text times a unit, truncating below the nanosecond as Go's parser does
@@ -38,7 +38,7 @@ defineBuiltin('time.parse_duration_ns', {
     else if (s.startsWith('+')) s = s.slice(1);
     if (s === '') return undefined;
     let total = 0n;
-    const re = /^([0-9]+(?:\.[0-9]+)?)(ns|us|µs|ms|s|m|h|d)/;
+    const re = /^([0-9]+(?:\.[0-9]+)?)(ns|us|µs|ms|s|m|h|d|w|y)/;
     while (s.length > 0) {
       const m = re.exec(s);
       if (!m) return undefined;
