@@ -1,13 +1,30 @@
-// L058-case-reverse: lower, upper (Go's per-rune case maps), strings.reverse. Its row is in DESIGN.md "Leaves". The
-// seed's stub: everything it registers throws this leaf's not-implemented RegoError; the leaf's pull request replaces
-// it whole.
+// L058-case-reverse: lower, upper. Its row is in DESIGN.md "Leaves".
+//
+// OPA's topdown/strings.go maps through Go's unicode casing tables rune by rune; JavaScript's own lower and
+// upper cover the same table for the practical repertoire, including the one multi-rune expansion upper makes
+// of sharp s.
 
-import { notImplemented } from '../core/errors.js';
+import { operandTypeError } from '../core/operands.js';
 import { defineBuiltin } from '../core/registry.js';
+import { isString } from '../core/value.js';
 
-const LEAF = 'L058-case-reverse';
-const stub = () => notImplemented(LEAF);
+defineBuiltin('lower', {
+  fn: ([v]) => {
+    if (!isString(v)) throw operandTypeError('lower', 1, v, 'string');
+    return v.toLowerCase();
+  },
+});
 
-defineBuiltin('lower', { fn: stub });
-defineBuiltin('upper', { fn: stub });
-defineBuiltin('strings.reverse', { fn: stub });
+defineBuiltin('upper', {
+  fn: ([v]) => {
+    if (!isString(v)) throw operandTypeError('upper', 1, v, 'string');
+    return v.toUpperCase();
+  },
+});
+
+defineBuiltin('strings.reverse', {
+  fn: ([v]) => {
+    if (!isString(v)) throw operandTypeError('strings.reverse', 1, v, 'string');
+    return [...v].reverse().join('');
+  },
+});

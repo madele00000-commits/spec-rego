@@ -1,10 +1,54 @@
-// L053-object-subset: object.subset. Its row is in DESIGN.md "Leaves". The seed's stub: everything it registers
-// throws this leaf's not-implemented RegoError; the leaf's pull request replaces it whole.
+// L053-object-subset: object.subset. Its row is in DESIGN.md "Leaves".
+//
+// OPA's topdown/object.go: object.subset(super, sub) walks the sub-object; every key must exist in super, and
+// object values must subset recursively while scalars, arrays and sets compare by equality. Set and array
+// operands of the same shape use the subset rule inside their elements as Go writes it: arrays pair off in
+// order, sets must cover every element by some element of the other set.
 
-import { notImplemented } from '../core/errors.js';
+import { operandTypeError } from '../core/operands.js';
 import { defineBuiltin } from '../core/registry.js';
+import { equal, isArray, isObject, isSet } from '../core/value.js';
 
-const LEAF = 'L053-object-subset';
-const stub = () => notImplemented(LEAF);
+function subsetOf(sup, sub) {
+  if (isObject(sub)) {
+    if (!isObject(sup)) return false;
+    for (const [k, v] of sub.entries()) {
+      if (!sup.has(k)) return false;
+      if (!subsetOf(sup.get(k), v)) return false;
+    }
+    return true;
+  }
+  if (isSet(sub)) {
+    if (!isSet(sup) && !isArray(sup)) return false;
+    const candidates = isSet(sup) ? sup.values() : sup;
+    for (const item of sub.values()) {
+      let covered = false;
+      for (const cand of candidates) {
+        if (equal(cand, item)) { covered = true; break; }
+      }
+      if (!covered) return false;
+    }
+    return true;
+  }
+  if (isArray(sub)) {
+    if (!isArray(sup)) return false;
+    if (sub.length > sup.length) return false;
+    if (sub.length === 0) return true;
+    for (let start = 0; start + sub.length <= sup.length; start += 1) {
+      let all = true;
+      for (let i = 0; i < sub.length; i += 1) {
+        if (!subsetOf(sup[start + i], sub[i])) { all = false; break; }
+      }
+      if (all) return true;
+    }
+    return false;
+  }
+  return equal(sup, sub);
+}
 
-defineBuiltin('object.subset', { fn: stub });
+defineBuiltin('object.subset', {
+  fn: ([sup, sub]) => {
+    if (!isObject(sup) && !isArray(sup) && !isSet(sup)) throw operandTypeError('object.subset', 1, sup, 'object', 'set', 'array');
+    return subsetOf(sup, sub);
+  },
+});
